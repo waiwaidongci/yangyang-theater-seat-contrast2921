@@ -65,6 +65,14 @@ curl --fail http://127.0.0.1:18276/api/auth/login \
 
 后续请求需提供 `Authorization: Bearer <access_token>`。读接口使用 `limit`、`offset` 分页。数据名称在同一工程内唯一，重复上传相同内容返回同一批次 ID。
 
+## 基准口径
+
+巡演合同把 1.5 秒定为跨场基准，新场规程则要求以本批中位数定基准。一次交接只能署一个生效基准，因此提交 `POST /api/runs` 时用 `parameters.baseline` 指定：`batch_median`（默认，沿用历史口径）或 `contract_fixed`（配合 `contract_baseline_seconds`，默认 1.5）。
+
+结果在 `handoff.baseline` 与发布接口的 `baseline` 中写明本次生效基准：`method`（实际采用的 `batch_median` 或 `contract_fixed`）、`decay_seconds`（生效基准秒数）、`requested_method`/`requested_seconds`（请求的基准）、`fallback` 及 `reason`（是否回退及原因）、`measured_range_seconds`。下一站可直接按 `decay_seconds` 调音，并据此判断差数依据。
+
+切换到 `contract_fixed` 时，若请求的基准秒数未被本批实测衰减值紧密包围（例如前排止于 1.0 秒、后排起于 1.8 秒，1.5 秒落在未测空档），切换失败并保留旧版 `batch_median` 结果，`fallback` 为 `true`。该批的差数与历史 `batch_median` 口径逐位一致。不带 `baseline` 的历史参数继续按 `batch_median` 计算。
+
 ## 业务发布接口
 
 审批通过后，`GET /api/runs/{id}/release/seating-contrasts` 发布巡演座位分区对比的交接结果，主字段为 `zone_mean_gap_db`。
@@ -82,7 +90,7 @@ curl --fail http://127.0.0.1:18276/api/auth/login \
 | `decay_s` | 0.1–8 |
 | `clarity_db` | -30–40 |
 
-调优字段为 `minimum_zone_size`。可查阅 `backend/src/domain/algorithm.py` 中的拟合、指标和导出字段。`fixture.py` 固定模拟数据随机种子，作业保存输入哈希及算法参数。演示数据用于验证代码和交接流程，门槛为该模拟团队的验收设置。
+调优字段为 `minimum_zone_size`。可查阅 `backend/src/domain/algorithm.py` 中的拟合、指标和导出字段。`fixture.py` 固定模拟数据随机种子，作业保存输入哈希及算法参数。演示数据用于验证代码和交接流程，门槛为该模拟团队的验收设置。`backend/src/domain/contract.py` 中的 `select_baseline` 决定生效基准，并记录其依据。
 
 ## 源码
 

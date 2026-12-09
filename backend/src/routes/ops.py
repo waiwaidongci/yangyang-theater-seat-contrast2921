@@ -29,6 +29,11 @@ def workflow():
         "resource": f"/api/{contract.RESOURCE}", "sample_file": contract.SAMPLE_FILE,
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),
+        "baseline_defaults": {
+            "method": contract.BaselineMethod.BATCH_MEDIAN.value,
+            "contract_seconds": contract.CONTRACT_BASELINE_SECONDS,
+            "methods": [method.value for method in contract.BaselineMethod],
+        },
         "handoff_rule": decision.RULE,
     }
 

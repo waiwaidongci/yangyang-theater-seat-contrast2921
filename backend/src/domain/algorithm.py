@@ -5,6 +5,7 @@ import numpy as np
 from scipy.linalg import helmert
 from sklearn.linear_model import Ridge
 
+from src.domain.contract import BaselineMethod, select_baseline
 from src.domain.numeric import matrix, number
 
 
@@ -26,8 +27,14 @@ def evaluate(rows, params):
     coding = -helmert(len(ZONES)).T
     seat_matrix = coding[[INDEX[zone] for zone in zones]]
     decay, clarity = matrix(rows, ("decay_s", "clarity_db")).T
-    # Center at the batch median, so zone gaps describe an actual reference decay time.
-    baseline_decay = np.median(decay)
+    # Center at the one baseline this batch is allowed to sign, so zone gaps
+    # describe an actual reference decay time and state where it came from.
+    baseline = select_baseline(rows, params)
+    if baseline["method"] == BaselineMethod.BATCH_MEDIAN.value:
+        baseline_decay = np.median(decay)
+    else:
+        baseline_decay = baseline["requested_seconds"]
+    baseline_seconds = float(baseline_decay)
     centered_decay = decay - baseline_decay
     inputs = np.column_stack([seat_matrix, centered_decay, seat_matrix * centered_decay[:, None]])
     model = Ridge(alpha=0.25).fit(inputs, clarity)
@@ -58,7 +65,17 @@ def evaluate(rows, params):
         "diagnostics": {
             "zone_order": list(ZONES), "zone_counts": {zone: counts[zone] for zone in ZONES},
             "contrast_weights": {zone: dict(zip(CONTRASTS, map(number, coding[i]))) for i, zone in enumerate(ZONES)},
-            "baseline_decay_seconds": number(baseline_decay),
+            "baseline_decay_seconds": number(baseline_seconds),
+            "baseline_method": baseline["method"],
+            "baseline_requested_method": baseline["requested_method"],
+            "baseline_requested_seconds": (
+                None if baseline["requested_seconds"] is None
+                else number(baseline["requested_seconds"])
+            ),
+            "baseline_fallback": baseline["fallback"],
+            "baseline_reason": baseline["reason"],
+            "measured_decay_range_seconds": [number(baseline["measured_range_seconds"][0]),
+                                             number(baseline["measured_range_seconds"][1])],
             "reference_clarity_by_zone": {zone: number(zone_baselines[INDEX[zone]]) for zone in observed_zones},
             "review_residual_db": number(review_gap), "minimum_zone_size": params.minimum_zone_size,
         },

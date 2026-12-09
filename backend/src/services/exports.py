@@ -56,8 +56,15 @@ def artifact_slice(run_id, mode, limit, offset):
 
 
 def view_metadata(release, total, offset):
+    handoff = release["handoff"]
+    baseline = handoff.get("baseline") or {
+        "method": "batch_median",
+        "decay_seconds": release["diagnostics"].get("baseline_decay_seconds"),
+        "requested_method": None, "requested_seconds": None,
+        "fallback": False, "reason": None, "measured_range_seconds": None,
+    }
     return {"run_id": release["release_id"], "dataset_sha256": release["dataset_sha256"],
-            "action": release["handoff"]["action"], "total": total, "offset": offset}
+            "action": handoff["action"], "baseline": baseline, "total": total, "offset": offset}
 
 def workflow_view(run_id, mode, limit, offset, selecting):
     """Project an approved encoding or calibrated representation onto a consumer schema."""
